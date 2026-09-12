@@ -10,8 +10,6 @@ import datetime
 import os
 import sys
 
-import sphinx
-
 sys.path.append(os.path.dirname(__file__))  # Needed for test_py_module
 
 # project = 'Sphinx-SimplePDF-DEMO'
@@ -77,24 +75,3 @@ local_plantuml_path = os.path.join(os.path.dirname(__file__), "../", "docs", "ut
 plantuml = f"java -Djava.awt.headless=true -jar {local_plantuml_path}"
 
 imgmath_image_format = "svg"
-
-
-def setup_jquery(app, exception):
-    """
-    Inject jQuery if Sphinx>=6.x
-
-    Staring on Sphinx 6.0, jQuery is not included with it anymore.
-    As this extension depends on jQuery, we are including it when Sphinx>=6.x
-    """
-
-    if sphinx.version_info >= (5, 0, 0):
-        # https://jquery.com/download/#using-jquery-with-a-cdn
-        jquery_cdn_url = "https://code.jquery.com/jquery-3.6.0.min.js"
-        html_js_files = getattr(app.config, "html_js_files", [])
-        html_js_files.append(
-            (
-                jquery_cdn_url,
-                {"integrity": "sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=", "crossorigin": "anonymous"},
-            )
-        )
-        app.config.html_js_files = html_js_files
