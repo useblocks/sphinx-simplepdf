@@ -260,7 +260,10 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
             else:
                 logger.debug(text)
 
-        args = [f"--pdf-xmp={_prince_xmp_data_url(created)}"]
+        flags = self.config["simplepdf_prince_flags"]
+        args = list(flags) if isinstance(flags, list) else []
+
+        args.append(f"--pdf-xmp={_prince_xmp_data_url(created)}")
         if description:
             args.append(f"--pdf-subject={description}")
 
@@ -512,6 +515,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
     app.add_config_value("simplepdf_weasyprint_flags", None, "html", types=[list])
     app.add_config_value("simplepdf_weasyprint_filter", [], "html", types=[list])
     app.add_config_value("simplepdf_use_weasyprint_api", None, "html", types=[bool])
+    app.add_config_value("simplepdf_prince_flags", None, "html", types=[list])
     app.add_config_value("simplepdf_theme", "simplepdf_theme", "html", types=[str])
     app.add_config_value("simplepdf_theme_options", {}, "html", types=[dict])
     app.add_config_value("simplepdf_sidebars", {"**": ["localtoc.html"]}, "html", types=[dict])
