@@ -170,7 +170,10 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
 
         file_name = self.app.config.simplepdf_file_name or f"{self.app.config.project}.pdf"
 
-        pdf_engine = "prince"
+        pdf_engine = self.config["simplepdf_pdf_engine"]
+
+        if pdf_engine not in ("weasyprint", "prince"):
+            raise ExtensionError(f"Unsupported simplepdf_pdf_engine: {pdf_engine!r} (expected 'weasyprint' or 'prince')")
 
         if pdf_engine == "prince":
             prince_pdf.convert(index_path, os.path.join(self.app.outdir, f"{file_name}"))
@@ -391,6 +394,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
     app.add_config_value("simplepdf_vars", {}, "html", types=[dict])
     app.add_config_value("simplepdf_file_name", None, "html", types=[str])
     app.add_config_value("simplepdf_debug", False, "html", types=bool)
+    app.add_config_value("simplepdf_pdf_engine", "weasyprint", "html", types=[str])
     app.add_config_value("simplepdf_weasyprint_timeout", None, "html", types=[int])
     app.add_config_value("simplepdf_weasyprint_retries", 0, "html", types=[int])
     app.add_config_value("simplepdf_weasyprint_flags", None, "html", types=[list])
