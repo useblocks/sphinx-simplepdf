@@ -18,3 +18,18 @@ def test_prince_build_succeeds(sphinx_build, capsys):
 
     assert result.pdf_exists()
     assert not result.has_warnings("ERROR:")
+
+
+def test_prince_flags_build_succeeds(sphinx_build, capsys):
+    """Test that simplepdf_prince_flags are accepted."""
+    result = build_and_capture_stdout(
+        sphinx_build,
+        capsys,
+        srcdir="basic_doc",
+        confoverrides={
+            "simplepdf_pdf_engine": "prince",
+            "simplepdf_prince_flags": ["--verbose"],
+        },
+    )
+
+    assert result.pdf_exists()
