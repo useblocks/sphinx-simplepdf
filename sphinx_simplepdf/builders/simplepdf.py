@@ -1,5 +1,8 @@
+import base64
 from collections import Counter
+from datetime import datetime, timezone
 import importlib
+from importlib.metadata import PackageNotFoundError, version
 from importlib.util import find_spec
 import os
 import re
@@ -166,15 +169,26 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
 
         new_index_html = self._toctree_fix(index_html)
 
-        with open(index_path, "w", encoding="utf-8") as index_file:
-            index_file.writelines(new_index_html)
-
         file_name = self.app.config.simplepdf_file_name or f"{self.app.config.project}.pdf"
+        output_path = os.path.join(self.app.outdir, f"{file_name}")
 
         pdf_engine = self.config["simplepdf_pdf_engine"]
 
         if pdf_engine == "prince":
-            self._render_prince(index_path, os.path.join(self.app.outdir, f"{file_name}"))
+            created = datetime.now(timezone.utc)
+            metadata = self._get_pdf_metadata(created)
+            new_index_html = self._set_pdf_metadata(new_index_html, metadata)
+
+        with open(index_path, "w", encoding="utf-8") as index_file:
+            index_file.writelines(new_index_html)
+
+        if pdf_engine == "prince":
+            self._render_prince(
+                index_path,
+                output_path,
+                created=created,
+                description=metadata["description"],
+            )
             return
 
         args = ["weasyprint"]
@@ -184,12 +198,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         ):
             args.extend(self.config["simplepdf_weasyprint_flags"])
 
-        args.extend(
-            [
-                index_path,
-                os.path.join(self.app.outdir, f"{file_name}"),
-            ]
-        )
+        args.extend([index_path, output_path])
 
         timeout = self.config["simplepdf_weasyprint_timeout"]
 
@@ -226,7 +235,14 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
                         logger.warning(f"weasyprint failed after {retries} retries")
                         raise RuntimeError(f"maximum number of retries {retries} failed in weasyprint")
 
-    def _render_prince(self, index_path: str, output_path: str) -> None:
+    def _render_prince(
+        self,
+        index_path: str,
+        output_path: str,
+        *,
+        created: datetime,
+        description: str,
+    ) -> None:
         # Checked by `_check_config`.
         import prince_pdf
 
@@ -244,7 +260,45 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
             else:
                 logger.debug(text)
 
-        prince_pdf.convert(index_path, output_path, on_message=on_message)
+        args = [f"--pdf-xmp={_prince_xmp_data_url(created)}"]
+        if description:
+            args.append(f"--pdf-subject={description}")
+
+        prince_pdf.convert(index_path, output_path, args=args, on_message=on_message)
+
+    def _get_pdf_metadata(self, created: datetime) -> dict[str, str]:
+        config = self.app.config
+        html_context = config.html_context or {}
+
+        author = str(config.author or "")
+        if author == config.values["author"].default:
+            author = ""
+
+        return {
+            "author": author,
+            "description": str(html_context.get("description", "") or ""),
+            "keywords": str(html_context.get("keywords", "") or ""),
+            "generator": _creator(),
+            "dcterms.created": created.isoformat(),
+            "dcterms.modified": created.isoformat(),
+        }
+
+    def _set_pdf_metadata(self, html: str, metadata: dict[str, str]) -> str:
+        soup = BeautifulSoup(html, "html.parser")
+        head = soup.head
+        if head is None:
+            return html
+
+        for name, content in metadata.items():
+            for existing in head.find_all("meta", attrs={"name": name}):
+                existing.decompose()
+
+            if content:
+                head.append(
+                    soup.new_tag("meta", attrs={"name": name, "content": content})
+                )
+
+        return str(soup)
 
     """
     attempts to fix cases where a document has multiple chapters that have the same name.
@@ -406,6 +460,34 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         logger.debug(soup.prettify(formatter="html"))
         logger.debug("DEBUG HTML END")
         return str(soup)
+
+
+def _creator() -> str:
+    try:
+        package_version = version("sphinx-simplepdf")
+    except PackageNotFoundError:
+        return "sphinx-simplepdf"
+    return f"sphinx-simplepdf {package_version}"
+
+
+def _prince_xmp_data_url(created: datetime) -> str:
+    timestamp = created.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    xmp = (
+        '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/">\n'
+        ' <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n'
+        '  <rdf:Description rdf:about=""\n'
+        '    xmlns:xmp="http://ns.adobe.com/xap/1.0/"\n'
+        f'    xmp:CreateDate="{timestamp}"\n'
+        f'    xmp:ModifyDate="{timestamp}"/>\n'
+        " </rdf:RDF>\n"
+        "</x:xmpmeta>\n"
+        '<?xpacket end="w"?>\n'
+    )
+
+    payload = base64.b64encode(xmp.encode("utf-8")).decode("ascii")
+    return f"data:application/rdf+xml;base64,{payload}"
 
 
 def _check_config(app: Sphinx, config: Config) -> None:
