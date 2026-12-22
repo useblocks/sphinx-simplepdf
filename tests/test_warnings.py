@@ -54,6 +54,17 @@ def test_unknown_pdf_engine_raises(sphinx_build):
         )
 
 
+def test_prince_engine_requires_optional_package(sphinx_build, monkeypatch):
+    """Test that selecting Prince without prince-pdf raises an error."""
+    monkeypatch.setattr("sphinx_simplepdf.builders.simplepdf.find_spec", lambda name: None)
+
+    with pytest.raises(ExtensionError, match="prince-pdf"):
+        sphinx_build(
+            srcdir="basic_doc",
+            confoverrides={"simplepdf_pdf_engine": "prince"},
+        )
+
+
 @pytest.mark.parametrize("strict_mode", [True, False])
 def test_strict_mode_handling(sphinx_build, capsys, strict_mode):
     """Test behavior with strict mode enabled/disabled."""
