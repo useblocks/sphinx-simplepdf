@@ -1,5 +1,6 @@
 from collections import Counter
 import importlib
+from importlib.util import find_spec
 import os
 import re
 import subprocess
@@ -14,7 +15,6 @@ from sphinx.config import Config
 from sphinx.errors import ExtensionError
 from sphinx.util import logging
 import weasyprint
-import prince_pdf
 
 from sphinx_simplepdf.builders.debug import DebugPython
 from sphinx_simplepdf.writers.simplepdf import SimplepdfTranslator
@@ -174,6 +174,9 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         pdf_engine = self.config["simplepdf_pdf_engine"]
 
         if pdf_engine == "prince":
+            # Checked by `_check_config`.
+            import prince_pdf
+
             prince_pdf.convert(index_path, os.path.join(self.app.outdir, f"{file_name}"))
             return
 
@@ -392,6 +395,11 @@ def _check_config(app: Sphinx, config: Config) -> None:
     if config.simplepdf_pdf_engine not in ("weasyprint", "prince"):
         raise ExtensionError(
             f"Unsupported simplepdf_pdf_engine: {config.simplepdf_pdf_engine!r} (expected 'weasyprint' or 'prince')"
+        )
+    if config.simplepdf_pdf_engine == "prince" and find_spec("prince_pdf") is None:
+        raise ExtensionError(
+            "simplepdf_pdf_engine 'prince' requires the optional 'prince-pdf' package; "
+            "install sphinx-simplepdf[prince]"
         )
 
 
