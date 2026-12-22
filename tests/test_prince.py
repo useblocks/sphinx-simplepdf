@@ -3,7 +3,7 @@
 import fitz
 import pytest
 
-from .utils import build_and_capture_stdout
+from .utils import build_and_capture_stdout, extract_pdf_text
 
 pytest.importorskip("prince_pdf")
 
@@ -19,6 +19,7 @@ def test_prince_build_succeeds(sphinx_build, capsys):
 
     assert result.pdf_exists()
     assert not result.has_warnings("ERROR:")
+    assert "Basic Test Document" in extract_pdf_text(result.pdf_path())
 
 
 def test_prince_flags_build_succeeds(sphinx_build, capsys):
