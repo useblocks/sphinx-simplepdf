@@ -24,8 +24,9 @@ Workflow
 6. Builder manipulates created ``index.html``:
 
    * Fixes toc-tree links
+   * Sets PDF metadata when using the **Prince** backend
 
-7. Builder starts **weasyprint** with ``index.html`` as input
+7. Builder starts the configured PDF engine (**WeasyPrint** by default) with ``index.html`` as input
 8. Done, PDF file exists under ``_build/simplepdf``.
 
 DEMO project

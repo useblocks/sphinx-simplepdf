@@ -1,6 +1,7 @@
 """Tests for warnings and error handling."""
 
 import pytest
+from sphinx.errors import ExtensionError
 
 from .utils import build_and_capture_stdout
 
@@ -42,6 +43,26 @@ def test_weasyprint_warnings_logged(sphinx_build, capsys):
     weasy_warnings = result.get_warnings_matching(r"(weasyprint|WeasyPrint)")
     # May or may not have WeasyPrint warnings depending on document
     assert isinstance(weasy_warnings, list)
+
+
+def test_unknown_pdf_engine_raises(sphinx_build):
+    """Test that an unsupported simplepdf_pdf_engine raises an error."""
+    with pytest.raises(ExtensionError, match="Unsupported simplepdf_pdf_engine"):
+        sphinx_build(
+            srcdir="basic_doc",
+            confoverrides={"simplepdf_pdf_engine": "unknown"},
+        )
+
+
+def test_prince_engine_requires_optional_package(sphinx_build, monkeypatch):
+    """Test that selecting Prince without prince-pdf raises an error."""
+    monkeypatch.setattr("sphinx_simplepdf.builders.simplepdf.find_spec", lambda name: None)
+
+    with pytest.raises(ExtensionError, match="prince-pdf"):
+        sphinx_build(
+            srcdir="basic_doc",
+            confoverrides={"simplepdf_pdf_engine": "prince"},
+        )
 
 
 @pytest.mark.parametrize("strict_mode", [True, False])

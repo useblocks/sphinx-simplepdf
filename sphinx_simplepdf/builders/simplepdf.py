@@ -1,15 +1,20 @@
+import base64
 from collections import Counter
+from datetime import datetime, timezone
 import importlib
+from importlib.metadata import PackageNotFoundError, version
+from importlib.util import find_spec
 import os
 import re
 import subprocess
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from bs4 import BeautifulSoup
 import sass
 from sphinx import __version__
 from sphinx.application import Sphinx
 from sphinx.builders.singlehtml import SingleFileHTMLBuilder
+from sphinx.config import ENUM, Config
 from sphinx.errors import ExtensionError
 from sphinx.util import logging
 import weasyprint
@@ -17,7 +22,13 @@ import weasyprint
 from sphinx_simplepdf.builders.debug import DebugPython
 from sphinx_simplepdf.writers.simplepdf import SimplepdfTranslator
 
+if TYPE_CHECKING:
+    import prince_pdf
+
 logger = logging.getLogger(__name__)
+
+PdfEngine = Literal["weasyprint", "prince"]
+_PDF_ENGINES: tuple[PdfEngine, ...] = ("weasyprint", "prince")
 
 
 class SimplePdfBuilder(SingleFileHTMLBuilder):
@@ -164,9 +175,36 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
 
         new_index_html = self._toctree_fix(index_html)
 
+        file_name = self.app.config.simplepdf_file_name or f"{self.app.config.project}.pdf"
+        output_path = os.path.join(self.app.outdir, f"{file_name}")
+
+        pdf_engine: PdfEngine = self.config["simplepdf_pdf_engine"]
+
+        if pdf_engine == "prince":
+            created = datetime.now(timezone.utc)
+            metadata = self._get_pdf_metadata(created)
+            new_index_html = self._set_pdf_metadata(new_index_html, metadata)
+
         with open(index_path, "w", encoding="utf-8") as index_file:
             index_file.writelines(new_index_html)
 
+        if pdf_engine == "weasyprint":
+            self._render_weasyprint(index_path, output_path)
+        elif pdf_engine == "prince":
+            self._render_prince(
+                index_path,
+                output_path,
+                created=created,
+                description=metadata["description"],
+            )
+        else:
+            raise AssertionError(f"Unsupported simplepdf_pdf_engine: {pdf_engine!r}")
+
+    def _render_weasyprint(
+        self,
+        index_path: str,
+        output_path: str,
+    ) -> None:
         args = ["weasyprint"]
 
         if isinstance(self.config["simplepdf_weasyprint_flags"], list) and (
@@ -174,14 +212,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         ):
             args.extend(self.config["simplepdf_weasyprint_flags"])
 
-        file_name = self.app.config.simplepdf_file_name or f"{self.app.config.project}.pdf"
-
-        args.extend(
-            [
-                index_path,
-                os.path.join(self.app.outdir, f"{file_name}"),
-            ]
-        )
+        args.extend([index_path, output_path])
 
         timeout = self.config["simplepdf_weasyprint_timeout"]
 
@@ -191,9 +222,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         if self.config["simplepdf_use_weasyprint_api"]:
             doc = weasyprint.HTML(index_path)
 
-            doc.write_pdf(
-                target=os.path.join(self.app.outdir, f"{file_name}"),
-            )
+            doc.write_pdf(target=output_path)
 
         else:
             retries = self.config["simplepdf_weasyprint_retries"]
@@ -217,6 +246,72 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
                     if (n == retries - 1) and not success:
                         logger.warning(f"weasyprint failed after {retries} retries")
                         raise RuntimeError(f"maximum number of retries {retries} failed in weasyprint")
+
+    def _render_prince(
+        self,
+        index_path: str,
+        output_path: str,
+        *,
+        created: datetime,
+        description: str,
+    ) -> None:
+        # Checked by `_check_config`.
+        import prince_pdf
+
+        def on_message(message: "prince_pdf.Message") -> None:
+            text = message.text
+            if message.location:
+                text = f"{message.location}: {text}"
+
+            if message.severity == "err":
+                logger.error(text)
+            elif message.severity == "wrn":
+                logger.warning(text)
+            elif message.severity == "inf":
+                logger.info(text)
+            else:
+                logger.debug(text)
+
+        flags = self.config["simplepdf_prince_flags"]
+        args = list(flags) if isinstance(flags, list) else []
+
+        args.append(f"--pdf-xmp={_prince_xmp_data_url(created)}")
+        if description:
+            args.append(f"--pdf-subject={description}")
+
+        prince_pdf.convert(index_path, output_path, args=args, on_message=on_message)
+
+    def _get_pdf_metadata(self, created: datetime) -> dict[str, str]:
+        config = self.app.config
+        html_context = config.html_context or {}
+
+        author = str(config.author or "")
+        if author == config.values["author"].default:
+            author = ""
+
+        return {
+            "author": author,
+            "description": str(html_context.get("description", "") or ""),
+            "keywords": str(html_context.get("keywords", "") or ""),
+            "generator": _creator(),
+            "dcterms.created": created.isoformat(),
+            "dcterms.modified": created.isoformat(),
+        }
+
+    def _set_pdf_metadata(self, html: str, metadata: dict[str, str]) -> str:
+        soup = BeautifulSoup(html, "html.parser")
+        head = soup.head
+        if head is None:
+            return html
+
+        for name, content in metadata.items():
+            for existing in head.find_all("meta", attrs={"name": name}):
+                existing.decompose()
+
+            if content:
+                head.append(soup.new_tag("meta", attrs={"name": name, "content": content}))
+
+        return str(soup)
 
     """
     attempts to fix cases where a document has multiple chapters that have the same name.
@@ -380,19 +475,61 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         return str(soup)
 
 
+def _creator() -> str:
+    try:
+        package_version = version("sphinx-simplepdf")
+    except PackageNotFoundError:
+        return "sphinx-simplepdf"
+    return f"sphinx-simplepdf {package_version}"
+
+
+def _prince_xmp_data_url(created: datetime) -> str:
+    timestamp = created.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    xmp = (
+        '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/">\n'
+        ' <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n'
+        '  <rdf:Description rdf:about=""\n'
+        '    xmlns:xmp="http://ns.adobe.com/xap/1.0/"\n'
+        f'    xmp:CreateDate="{timestamp}"\n'
+        f'    xmp:ModifyDate="{timestamp}"/>\n'
+        " </rdf:RDF>\n"
+        "</x:xmpmeta>\n"
+        '<?xpacket end="w"?>\n'
+    )
+
+    payload = base64.b64encode(xmp.encode("utf-8")).decode("ascii")
+    return f"data:application/rdf+xml;base64,{payload}"
+
+
+def _check_config(app: Sphinx, config: Config) -> None:
+    if config.simplepdf_pdf_engine not in _PDF_ENGINES:
+        raise ExtensionError(
+            f"Unsupported simplepdf_pdf_engine: {config.simplepdf_pdf_engine!r} (expected 'weasyprint' or 'prince')"
+        )
+    if config.simplepdf_pdf_engine == "prince" and find_spec("prince_pdf") is None:
+        raise ExtensionError(
+            "simplepdf_pdf_engine 'prince' requires the optional 'prince-pdf' package; install sphinx-simplepdf[prince]"
+        )
+
+
 def setup(app: Sphinx) -> dict[str, Any]:
     app.add_config_value("simplepdf_vars", {}, "html", types=[dict])
     app.add_config_value("simplepdf_file_name", None, "html", types=[str])
     app.add_config_value("simplepdf_debug", False, "html", types=bool)
+    app.add_config_value("simplepdf_pdf_engine", "weasyprint", "html", types=ENUM(*_PDF_ENGINES))
     app.add_config_value("simplepdf_weasyprint_timeout", None, "html", types=[int])
     app.add_config_value("simplepdf_weasyprint_retries", 0, "html", types=[int])
     app.add_config_value("simplepdf_weasyprint_flags", None, "html", types=[list])
     app.add_config_value("simplepdf_weasyprint_filter", [], "html", types=[list])
     app.add_config_value("simplepdf_use_weasyprint_api", None, "html", types=[bool])
+    app.add_config_value("simplepdf_prince_flags", None, "html", types=[list])
     app.add_config_value("simplepdf_theme", "simplepdf_theme", "html", types=[str])
     app.add_config_value("simplepdf_theme_options", {}, "html", types=[dict])
     app.add_config_value("simplepdf_sidebars", {"**": ["localtoc.html"]}, "html", types=[dict])
     app.add_builder(SimplePdfBuilder)
+    app.connect("config-inited", _check_config)
 
     return {
         "parallel_read_safe": True,
