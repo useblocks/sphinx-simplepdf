@@ -182,15 +182,23 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         with open(index_path, "w", encoding="utf-8") as index_file:
             index_file.writelines(new_index_html)
 
-        if pdf_engine == "prince":
+        if pdf_engine == "weasyprint":
+            self._render_weasyprint(index_path, output_path)
+        elif pdf_engine == "prince":
             self._render_prince(
                 index_path,
                 output_path,
                 created=created,
                 description=metadata["description"],
             )
-            return
+        else:
+            pass  # unreachable
 
+    def _render_weasyprint(
+        self,
+        index_path: str,
+        output_path: str,
+    ):
         args = ["weasyprint"]
 
         if isinstance(self.config["simplepdf_weasyprint_flags"], list) and (
@@ -208,9 +216,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         if self.config["simplepdf_use_weasyprint_api"]:
             doc = weasyprint.HTML(index_path)
 
-            doc.write_pdf(
-                target=os.path.join(self.app.outdir, f"{file_name}"),
-            )
+            doc.write_pdf(target=output_path)
 
         else:
             retries = self.config["simplepdf_weasyprint_retries"]
