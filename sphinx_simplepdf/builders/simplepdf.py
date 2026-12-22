@@ -7,7 +7,7 @@ from importlib.util import find_spec
 import os
 import re
 import subprocess
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from bs4 import BeautifulSoup
 import sass
@@ -21,6 +21,9 @@ import weasyprint
 
 from sphinx_simplepdf.builders.debug import DebugPython
 from sphinx_simplepdf.writers.simplepdf import SimplepdfTranslator
+
+if TYPE_CHECKING:
+    import prince_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -201,7 +204,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         self,
         index_path: str,
         output_path: str,
-    ):
+    ) -> None:
         args = ["weasyprint"]
 
         if isinstance(self.config["simplepdf_weasyprint_flags"], list) and (
@@ -255,7 +258,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         # Checked by `_check_config`.
         import prince_pdf
 
-        def on_message(message: Any) -> None:
+        def on_message(message: "prince_pdf.Message") -> None:
             text = message.text
             if message.location:
                 text = f"{message.location}: {text}"
@@ -306,9 +309,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
                 existing.decompose()
 
             if content:
-                head.append(
-                    soup.new_tag("meta", attrs={"name": name, "content": content})
-                )
+                head.append(soup.new_tag("meta", attrs={"name": name, "content": content}))
 
         return str(soup)
 
@@ -509,8 +510,7 @@ def _check_config(app: Sphinx, config: Config) -> None:
         )
     if config.simplepdf_pdf_engine == "prince" and find_spec("prince_pdf") is None:
         raise ExtensionError(
-            "simplepdf_pdf_engine 'prince' requires the optional 'prince-pdf' package; "
-            "install sphinx-simplepdf[prince]"
+            "simplepdf_pdf_engine 'prince' requires the optional 'prince-pdf' package; install sphinx-simplepdf[prince]"
         )
 
 
