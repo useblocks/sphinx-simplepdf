@@ -7,14 +7,14 @@ from importlib.util import find_spec
 import os
 import re
 import subprocess
-from typing import Any
+from typing import Any, Literal
 
 from bs4 import BeautifulSoup
 import sass
 from sphinx import __version__
 from sphinx.application import Sphinx
 from sphinx.builders.singlehtml import SingleFileHTMLBuilder
-from sphinx.config import Config
+from sphinx.config import ENUM, Config
 from sphinx.errors import ExtensionError
 from sphinx.util import logging
 import weasyprint
@@ -23,6 +23,9 @@ from sphinx_simplepdf.builders.debug import DebugPython
 from sphinx_simplepdf.writers.simplepdf import SimplepdfTranslator
 
 logger = logging.getLogger(__name__)
+
+PdfEngine = Literal["weasyprint", "prince"]
+_PDF_ENGINES: tuple[PdfEngine, ...] = ("weasyprint", "prince")
 
 
 class SimplePdfBuilder(SingleFileHTMLBuilder):
@@ -172,7 +175,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         file_name = self.app.config.simplepdf_file_name or f"{self.app.config.project}.pdf"
         output_path = os.path.join(self.app.outdir, f"{file_name}")
 
-        pdf_engine = self.config["simplepdf_pdf_engine"]
+        pdf_engine: PdfEngine = self.config["simplepdf_pdf_engine"]
 
         if pdf_engine == "prince":
             created = datetime.now(timezone.utc)
@@ -192,7 +195,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
                 description=metadata["description"],
             )
         else:
-            pass  # unreachable
+            raise AssertionError(f"Unsupported simplepdf_pdf_engine: {pdf_engine!r}")
 
     def _render_weasyprint(
         self,
@@ -500,7 +503,7 @@ def _prince_xmp_data_url(created: datetime) -> str:
 
 
 def _check_config(app: Sphinx, config: Config) -> None:
-    if config.simplepdf_pdf_engine not in ("weasyprint", "prince"):
+    if config.simplepdf_pdf_engine not in _PDF_ENGINES:
         raise ExtensionError(
             f"Unsupported simplepdf_pdf_engine: {config.simplepdf_pdf_engine!r} (expected 'weasyprint' or 'prince')"
         )
@@ -515,7 +518,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
     app.add_config_value("simplepdf_vars", {}, "html", types=[dict])
     app.add_config_value("simplepdf_file_name", None, "html", types=[str])
     app.add_config_value("simplepdf_debug", False, "html", types=bool)
-    app.add_config_value("simplepdf_pdf_engine", "weasyprint", "html", types=[str])
+    app.add_config_value("simplepdf_pdf_engine", "weasyprint", "html", types=ENUM(*_PDF_ENGINES))
     app.add_config_value("simplepdf_weasyprint_timeout", None, "html", types=[int])
     app.add_config_value("simplepdf_weasyprint_retries", 0, "html", types=[int])
     app.add_config_value("simplepdf_weasyprint_flags", None, "html", types=[list])
