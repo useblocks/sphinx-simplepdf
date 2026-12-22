@@ -13,6 +13,7 @@ from sphinx.builders.singlehtml import SingleFileHTMLBuilder
 from sphinx.errors import ExtensionError
 from sphinx.util import logging
 import weasyprint
+import prince_pdf
 
 from sphinx_simplepdf.builders.debug import DebugPython
 from sphinx_simplepdf.writers.simplepdf import SimplepdfTranslator
@@ -167,14 +168,20 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         with open(index_path, "w", encoding="utf-8") as index_file:
             index_file.writelines(new_index_html)
 
+        file_name = self.app.config.simplepdf_file_name or f"{self.app.config.project}.pdf"
+
+        pdf_engine = "prince"
+
+        if pdf_engine == "prince":
+            prince_pdf.convert(index_path, os.path.join(self.app.outdir, f"{file_name}"))
+            return
+
         args = ["weasyprint"]
 
         if isinstance(self.config["simplepdf_weasyprint_flags"], list) and (
             len(self.config["simplepdf_weasyprint_flags"]) > 0
         ):
             args.extend(self.config["simplepdf_weasyprint_flags"])
-
-        file_name = self.app.config.simplepdf_file_name or f"{self.app.config.project}.pdf"
 
         args.extend(
             [

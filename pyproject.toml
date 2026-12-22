@@ -45,7 +45,11 @@ simplepdf_theme = "sphinx_simplepdf.themes.simplepdf_theme"
 [project.entry-points."sphinx.builders"]
 simplepdf = "sphinx_simplepdf.builders.simplepdf"
 
-# [project.optional-dependencies]
+[project.optional-dependencies]
+prince = [
+  "prince-pdf>=17.0.0",
+]
+
 [dependency-groups]
 dev = [
   "pytest>=7.0",
