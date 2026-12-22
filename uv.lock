@@ -1993,6 +1993,7 @@ demo = [
 dev = [
     { name = "opencv-python" },
     { name = "pdfminer-six" },
+    { name = "prince-pdf" },
     { name = "pymupdf" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -2036,6 +2037,7 @@ demo = [
 dev = [
     { name = "opencv-python", specifier = ">=4.8.0" },
     { name = "pdfminer-six", specifier = ">=20220319" },
+    { name = "prince-pdf", specifier = ">=17.0.0" },
     { name = "pymupdf", specifier = ">=1.24.0" },
     { name = "pytest", specifier = ">=7.0" },
     { name = "pytest-cov" },

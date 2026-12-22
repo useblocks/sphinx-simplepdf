@@ -59,6 +59,7 @@ dev = [
   "tox-uv>=1.0",
   "ruff>=0.4.0",
   "pdfminer.six>=20220319",
+  "prince-pdf>=17.0.0",
   "PyMuPDF>=1.24.0",        # PDF -> Image for comparison
   "opencv-python>=4.8.0",   # cv2 for image processing
   "scikit-image>=0.22.0",   # ssim from skimage.metrics
@@ -136,7 +137,7 @@ deps =
     sphinx>=7.0,<8.2
     pytest
     pdfminer.six>=20220319
-    sphinx-simplepdf @ .
+    sphinx-simplepdf[prince] @ .
 commands =
     pytest {posargs:tests/}
 
@@ -148,7 +149,7 @@ deps =
     PyMuPDF>=1.24.0
     opencv-python>=4.8.0
     scikit-image>=0.22.0
-    sphinx-simplepdf @ .
+    sphinx-simplepdf[prince] @ .
 commands =
     pytest {posargs:tests/}
 
@@ -160,7 +161,7 @@ deps =
     PyMuPDF>=1.24.0
     opencv-python>=4.8.0
     scikit-image>=0.22.0
-    sphinx-simplepdf @ .
+    sphinx-simplepdf[prince] @ .
 commands =
     pytest {posargs:tests/}
 
@@ -172,7 +173,7 @@ deps =
     PyMuPDF>=1.24.0
     opencv-python>=4.8.0
     scikit-image>=0.22.0
-    sphinx-simplepdf @ .
+    sphinx-simplepdf[prince] @ .
 commands =
     pytest {posargs:tests/}
 
