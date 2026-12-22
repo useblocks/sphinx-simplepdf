@@ -4,6 +4,9 @@ Changelog
 Unreleased
 ----------
 
+* **Enhancement**: Add support for `Prince <https://www.princexml.com/>`__ as an alternative PDF backend via
+  ``simplepdf_pdf_engine`` and ``simplepdf_prince_flags``. Requires the optional ``prince-pdf`` package
+  (``sphinx-simplepdf[prince]``).
 * **Bugfix** [#134] Improve support for external theme packages by using a ``get_scss_sources_path()`` convention.
 
   - If needed, theme warnings can be suppressed via ``suppress_warnings = ["simplepdf.theme"]``.
