@@ -10,6 +10,7 @@ import sass
 from sphinx import __version__
 from sphinx.application import Sphinx
 from sphinx.builders.singlehtml import SingleFileHTMLBuilder
+from sphinx.config import Config
 from sphinx.errors import ExtensionError
 from sphinx.util import logging
 import weasyprint
@@ -171,9 +172,6 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         file_name = self.app.config.simplepdf_file_name or f"{self.app.config.project}.pdf"
 
         pdf_engine = self.config["simplepdf_pdf_engine"]
-
-        if pdf_engine not in ("weasyprint", "prince"):
-            raise ExtensionError(f"Unsupported simplepdf_pdf_engine: {pdf_engine!r} (expected 'weasyprint' or 'prince')")
 
         if pdf_engine == "prince":
             prince_pdf.convert(index_path, os.path.join(self.app.outdir, f"{file_name}"))
@@ -390,6 +388,13 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         return str(soup)
 
 
+def _check_config(app: Sphinx, config: Config) -> None:
+    if config.simplepdf_pdf_engine not in ("weasyprint", "prince"):
+        raise ExtensionError(
+            f"Unsupported simplepdf_pdf_engine: {config.simplepdf_pdf_engine!r} (expected 'weasyprint' or 'prince')"
+        )
+
+
 def setup(app: Sphinx) -> dict[str, Any]:
     app.add_config_value("simplepdf_vars", {}, "html", types=[dict])
     app.add_config_value("simplepdf_file_name", None, "html", types=[str])
@@ -404,6 +409,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
     app.add_config_value("simplepdf_theme_options", {}, "html", types=[dict])
     app.add_config_value("simplepdf_sidebars", {"**": ["localtoc.html"]}, "html", types=[dict])
     app.add_builder(SimplePdfBuilder)
+    app.connect("config-inited", _check_config)
 
     return {
         "parallel_read_safe": True,
