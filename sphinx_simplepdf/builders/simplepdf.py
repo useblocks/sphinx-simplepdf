@@ -174,10 +174,7 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
         pdf_engine = self.config["simplepdf_pdf_engine"]
 
         if pdf_engine == "prince":
-            # Checked by `_check_config`.
-            import prince_pdf
-
-            prince_pdf.convert(index_path, os.path.join(self.app.outdir, f"{file_name}"))
+            self._render_prince(index_path, os.path.join(self.app.outdir, f"{file_name}"))
             return
 
         args = ["weasyprint"]
@@ -228,6 +225,26 @@ class SimplePdfBuilder(SingleFileHTMLBuilder):
                     if (n == retries - 1) and not success:
                         logger.warning(f"weasyprint failed after {retries} retries")
                         raise RuntimeError(f"maximum number of retries {retries} failed in weasyprint")
+
+    def _render_prince(self, index_path: str, output_path: str) -> None:
+        # Checked by `_check_config`.
+        import prince_pdf
+
+        def on_message(message: Any) -> None:
+            text = message.text
+            if message.location:
+                text = f"{message.location}: {text}"
+
+            if message.severity == "err":
+                logger.error(text)
+            elif message.severity == "wrn":
+                logger.warning(text)
+            elif message.severity == "inf":
+                logger.info(text)
+            else:
+                logger.debug(text)
+
+        prince_pdf.convert(index_path, output_path, on_message=on_message)
 
     """
     attempts to fix cases where a document has multiple chapters that have the same name.
