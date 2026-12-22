@@ -8,6 +8,15 @@ From PyPI
 
     pip install sphinx-simplepdf
 
+By default, PDFs are rendered with WeasyPrint. To use the ``prince`` PDF engine, install the optional
+``prince`` extra:
+
+.. code-block:: bash
+
+    pip install "sphinx-simplepdf[prince]"
+
+See :ref:`simplepdf_pdf_engine` for how to select the backend.
+
 From source
 -----------
 
@@ -34,6 +43,20 @@ Windows installation
 
 Please follow their instructions about
 `how to install WeasyPrint on Windows <https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#windows>`_.
+
+Prince
+------
+The optional ``prince`` extra installs `prince-pdf <https://pypi.org/project/prince-pdf/>`__, which bundles
+the `Prince <https://www.princexml.com/>`__ PDF engine. Installing this extra installs Prince and is subject to
+the `Prince End User License Agreement <https://www.princexml.com/license/>`__.
+
+The ``prince-pdf`` Python wrapper is MIT-licensed, but the bundled Prince engine is proprietary. Without a
+purchased license, Prince may be used only as permitted by the EULA, and generated PDFs include Prince
+notices/watermarking that must not be removed. Commercial use requires an appropriate
+`Prince license <https://www.princexml.com/purchase/>`__.
+
+To use a purchased license, set ``PRINCE_LICENSE_FILE`` to the path of your license file. Set ``PRINCE_PATH`` to use
+a separately installed Prince executable instead of the bundled engine.
 
 
 

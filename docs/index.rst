@@ -17,7 +17,8 @@ It contains:
    * control different structures and content for ``HTML`` and ``PDF`` builds.
    * embed PDF inside HTML views.
 
-It is using `weasyprint <https://weasyprint.org/>`__ as PDF generator.
+It uses `WeasyPrint <https://weasyprint.org/>`__ as its default PDF generator and also supports
+`Prince <https://www.princexml.com/>`__ as an alternative backend.
 
 
 .. note::
